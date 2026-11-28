@@ -1,0 +1,42 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: |
+          flutter create --platforms=android --org com.sharflik --project-name sharflikcoin /tmp/shell
+          cp -r /tmp/shell/android sharflikcoin/app/android
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' sharflikcoin/app/android/app/src/main/AndroidManifest.xml
+          sed -i 's#android:label="[^"]*"#android:label="SharflikCoin"#' sharflikcoin/app/android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK
+        working-directory: sharflikcoin/app
+        run: |
+          flutter pub get
+          flutter build apk --release \
+            --dart-define=API_URL=${{ vars.API_URL }} \
+            --dart-define=BITLABS_TOKEN=${{ vars.BITLABS_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharflikcoin-apk
+          path: sharflikcoin/app/build/app/outputs/flutter-apk/app-release.apk
