@@ -1,38 +1,58 @@
-# SharflikCoin
+# SharflikCoin 2.0
 
-- `backend/` — Node.js + PostgreSQL (исправленная версия)
-- `app/` — Flutter-клиент (Android)
-- `.github/workflows/build-apk.yml` — сборка APK в GitHub Actions
+Заработок на опросах, заданиях и рекламе. Баланс в рублях, вывод только по СБП.
 
-## Бэкенд
+- `backend/` — сервер (Node.js + PostgreSQL)
+- `app/` — приложение (Flutter, Android)
+- `.github/workflows/build-apk.yml` — сборка APK на GitHub
 
-```bash
-createdb sharflikcoin
-psql sharflikcoin < backend/db.sql
-cd backend
-cp .env.example .env    # заполни значения
-npm install
-npm start
+## Как обновить уже работающий проект
+
+1. **База (Neon):** SQL Editor → вставь содержимое `backend/migration.sql` → Run. Безопасно запускать повторно.
+2. **Сервер (Render):** Environment → добавь переменные из `backend/.env.example` (блоки «Деньги», «Сети», «Реклама»). Минимум: `USD_RUB`, `USER_SHARE`, `MIN_WITHDRAW_RUB`. Render сам перезапустит сервер после загрузки кода на GitHub.
+3. **GitHub:** загрузи содержимое этой папки в репозиторий (Add file → Upload files). Файл `.github/workflows/build-apk.yml` замени вручную: открой его на GitHub → карандаш → вставь новое содержимое.
+4. **Сборка:** Actions → Build APK → Run workflow → скачай APK из Artifacts.
+
+## Деньги
+
+Сети платят нам в долларах. Пользователю начисляется `выплата_сети × USD_RUB × USER_SHARE` рублей.
+Пример: сеть заплатила $0.10, курс 90, доля 0.5 → пользователю 4,50 ₽. Курс обновляй в переменной `USD_RUB` на Render.
+
+## Подключение сетей
+
+### BitLabs (опросы)
+В панели BitLabs → Callback URL:
 ```
-
-Бэкенд должен быть доступен по **HTTPS** (иначе Android блокирует запросы приложения).
-
-Постбеки:
-- BitLabs: `https://домен/postback/bitlabs?uid={UID}&tx={TX}&val={VALUE}&type={TYPE}&hash={HASH}` (hash — последним параметром)
-- Другие сети: `https://домен/postback/generic?key=GENERIC_SECRET&user_id=..&amount=..&tx_id=..`
-
-Если уже есть БД со старой схемой:
-```sql
-ALTER TABLE users ADD CONSTRAINT balance_nonneg CHECK (balance >= 0);
+https://ТВОЙ-СЕРВЕР/postback/bitlabs?uid=%USER:UID%&tx=%TX%&usd=%VALUE:USD%&type=%ACTIVITY:TYPE%
 ```
+Секрет приложения → переменная `BITLABS_SECRET`. Подпись проверяется автоматически (проверено на примере из документации BitLabs).
 
-## Сборка APK (без установки Flutter)
+### Любая другая сеть (офферволлы, опросы)
+1. Придумай имя, например `ayet`, и ключ (длинная случайная строка). Добавь в `POSTBACK_KEYS`:
+   `{"ayet":"длинный_ключ","cpx":"другой_ключ"}`
+2. В панели сети укажи Postback URL, подставив макросы сети:
+   ```
+   https://ТВОЙ-СЕРВЕР/postback/ayet?key=длинный_ключ&user_id={external_identifier}&tx_id={transaction_id}&usd={payout_usd}
+   ```
+   Названия макросов у каждой сети свои — смотри в её документации. Нужна именно сумма в **долларах**.
+3. Возвраты (chargeback): добавь `&reversal={is_chargeback}` или оставь как есть, если сеть шлёт отрицательную сумму или `tx_id` с префиксом `r-`.
 
-1. Залей папку проекта в репозиторий GitHub.
-2. Settings → Secrets and variables → Actions → вкладка **Variables** → добавь:
-   - `API_URL` — адрес бэкенда, например `https://api.example.com` (без слэша в конце)
-   - `BITLABS_TOKEN` — токен приложения BitLabs (для кнопки «Заработать»)
-3. Вкладка **Actions** → Build APK → Run workflow.
-4. Через несколько минут скачай `sharflikcoin-apk` из артефактов запуска.
+### Показать сеть в приложении
+Переменная `OFFERWALLS` (JSON). `{uid}` заменится на id пользователя:
+```
+[{"id":"bitlabs","kind":"surveys","name":"BitLabs","description":"Опросы","url":"ССЫЛКА_ОФФЕРВОЛЛА_С_{uid}"},
+ {"id":"ayet","kind":"offers","name":"ayeT","description":"Задания","url":"..."}]
+```
+`kind`: `surveys` (раздел «Опросы») или `offers` (раздел «Задания»). Приложение пересобирать не нужно.
 
-APK подписан debug-ключом: для установки на телефон подходит, для Google Play нужен свой keystore.
+## Реклама (Яндекс Реклама)
+
+1. Заведи приложение и блок «Реклама с вознаграждением» в Яндекс Рекламе, получи идентификатор блока (вида `R-M-123456-1`).
+2. GitHub → Settings → Secrets and variables → Actions → Variables → `YANDEX_AD_UNIT_ID` = этот идентификатор.
+3. Пересобери APK. Без этой переменной кнопка рекламы в приложении не показывается.
+
+Яндекс подтверждает просмотр только в приложении, поэтому сервер защищается сам: награда выдаётся один раз на сессию, не раньше `AD_MIN_SECONDS`, не чаще раза в `AD_COOLDOWN_SECONDS` и не более `AD_DAILY_LIMIT` в сутки. Награда `AD_REWARD_RUB` должна быть **ниже** твоего реального дохода за просмотр, иначе рекламой выгоднее не зарабатывать, а терять.
+
+## Выплаты
+
+Открой `https://ТВОЙ-СЕРВЕР/panel/`, введи `ADMIN_KEY`. Там заявки: телефон, банк, сумма. Переведи деньги по СБП из своего банка и нажми «Выплачено». «Отклонить» возвращает деньги на баланс пользователя.

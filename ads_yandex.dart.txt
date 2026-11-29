@@ -1,0 +1,46 @@
+import 'package:yandex_mobileads/mobile_ads.dart';
+
+const adUnitId = String.fromEnvironment('YANDEX_AD_UNIT_ID');
+
+/// Реклама с вознаграждением через Яндекс Рекламу (Yandex Mobile Ads SDK).
+class AdsService {
+  static bool get available => adUnitId.isNotEmpty;
+
+  static Future<void> init() async {
+    if (!available) return;
+    try {
+      await YandexAds.initialize();
+    } catch (_) {}
+  }
+
+  static Future<bool> showRewarded() async {
+    if (!available) return false;
+    bool rewarded = false;
+    try {
+      final loader = RewardedAdLoader();
+      final ad = await loader.loadAd(adRequest: AdRequest(adUnitId: adUnitId));
+      ad.setAdEventListener(
+        eventListener: RewardedAdEventListener(
+          onAdShown: () {},
+          onAdFailedToShow: (error) {
+            ad.destroy();
+          },
+          onAdClicked: () {},
+          onAdDismissed: () {
+            ad.destroy();
+          },
+          onAdImpression: (data) {},
+          onRewarded: (reward) {
+            rewarded = true;
+          },
+        ),
+      );
+      await ad.show();
+      final reward = await ad.waitForDismiss();
+      if (reward != null) rewarded = true;
+    } catch (_) {
+      return rewarded;
+    }
+    return rewarded;
+  }
+}

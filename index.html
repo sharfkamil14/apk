@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharflikCoin — выплаты</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0e0f14; color: #eee; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 8px 0 16px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  input, select, button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #333; background: #171923; color: #eee; }
+  button { cursor: pointer; background: #f5b83d; color: #241a00; border: 0; font-weight: 600; }
+  button.ghost { background: #232636; color: #eee; font-weight: 400; }
+  button.bad { background: #5a2330; color: #ffd6dd; }
+  .card { background: #171923; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .amount { font-size: 22px; font-weight: 700; color: #f5b83d; }
+  .muted { color: #9aa0b4; font-size: 14px; }
+  .phone { font-size: 18px; font-weight: 600; letter-spacing: .5px; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  #msg { color: #ff8a9b; margin-bottom: 12px; min-height: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Заявки на вывод (СБП)</h1>
+  <div class="bar">
+    <input id="key" type="password" placeholder="Админ-ключ">
+    <select id="status">
+      <option value="pending">Ожидают</option>
+      <option value="approved">Выплачены</option>
+      <option value="rejected">Отклонены</option>
+    </select>
+    <button id="load">Загрузить</button>
+  </div>
+  <div id="msg"></div>
+  <div id="list"></div>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>
